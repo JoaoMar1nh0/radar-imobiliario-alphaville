@@ -93,6 +93,8 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:8px;paddin
    <label class="f">Porte<select id="fPorte"><option value="">Qualquer</option><option value="0">até 10 mil</option><option value="1">10 a 100 mil</option><option value="2">100 mil a 1 mi</option><option value="3">mais de 1 mi</option></select></label>
    <label class="f">Período<select id="fDias"><option value="7">7 dias</option><option value="30">30 dias</option><option value="90" selected>90 dias</option><option value="3650">Tudo</option></select></label>
    <label class="f">Mínimo<select id="fMin"><option value="1">qualquer</option><option value="2">2x+</option><option value="3" selected>3x+</option><option value="5">5x+</option><option value="10">10x+</option></select></label>
+   <label class="f">Volume mínimo<select id="fVol"><option value="0">qualquer</option><option value="1000" selected>1 mil views</option><option value="5000">5 mil views</option><option value="20000">20 mil views</option></select></label>
+   <label class="f" style="flex-direction:row;align-items:center;gap:6px;min-height:44px"><input type="checkbox" id="fImo" checked style="width:20px;height:20px"> Só posts de imóvel</label>
    <label class="f">Ordenar<select id="fSort"><option value="mult">Mais fora da curva</option><option value="abs">Mais views/engaj.</option><option value="rec">Mais recentes</option></select></label>
    <label class="f" style="flex:1 1 180px">Buscar<input type="search" id="fQ" placeholder="gancho, legenda ou @"></label>
   </div>
@@ -143,6 +145,8 @@ const CATS=[
  ['Alto padrão',/mansao|alto padrao|luxo|milhoes|r\$ ?\d+[\.,]?\d* ?mi\b|cobertura duplex|frente mar/],
  ['Comercial e corporativo',/sala comercial|salas comerciais|laje|corporativ|predio comercial|galpao|clinica pronta|imovel comercial/],
  ['Tour de imóvel',/tour|conheca|apartamento|\bape\b|\bcasa\b|cobertura|suite|m2|m²|dormitorio|quarto|vista|studio|varanda|residencia|terreno|mobiliad/]];
+const IMO=/imove|imovel|\bcasa|apartament|\bape\b|suite|m2|m²|terreno|condominio|residencial|\bvenda|locacao|aluguel|alphaville|tambore|mansao|lancamento|cobertura|sobrado|corretor|imobiliari|na planta|dormitorio|quarto|r\$ ?\d|genesis|alpha ?\d|porteira|chaves|vendid|alugad|empreendimento|sala comercial|laje/;
+const isImo=c=>IMO.test(norm(c));
 const cat=c=>{const t=norm(c);for(const[n,r]of CATS)if(r.test(t))return n;return 'Outros'};
 const hook=c=>{const l=String(c||'').split('\n').map(s=>s.trim()).find(s=>s.replace(/[#@\W]/g,'').length>3)||'(sem legenda)';return l.length>120?l.slice(0,117)+'…':l};
 const porte=s=>s==null?-1:s<1e4?0:s<1e5?1:s<1e6?2:3;
@@ -163,7 +167,7 @@ function allPosts(){
   for(const x of ps){
    const useV=x.t==='reel'&&x.v>0&&bv>0;
    const val=useV?x.v:(x.l||0)+(x.c||0), base=useV?bv:be;
-   out.push({...x,u:p.username,cid:p.cidade||'',tipo:p.tipo,seg:p.seguidores,cat:cat(x.cap),hook:hook(x.cap),val,useV,mult:base>0?val/base:0,weak:ps.length<6});
+   out.push({...x,u:p.username,cid:p.cidade||'',tipo:p.tipo,seg:p.seguidores,cat:cat(x.cap),hook:hook(x.cap),val,useV,mult:base>0?val/base:0,weak:ps.length<8,imo:isImo(x.cap)});
   }
  }
  return out;
@@ -173,7 +177,8 @@ function filtered(){
  let r=allPosts().filter(x=>
   (!$('#fCid').value||norm(x.cid)===norm($('#fCid').value))&&(!$('#fTipo').value||x.tipo===$('#fTipo').value)&&(!$('#fMid').value||x.t===$('#fMid').value)&&
   (!$('#fCat').value||x.cat===$('#fCat').value)&&($('#fPorte').value===''||porte(x.seg)===+$('#fPorte').value)&&
-  (Date.now()-new Date(x.ts))/864e5<=dias&&(!q||norm(x.cap+' @'+x.u).includes(q)));
+  (Date.now()-new Date(x.ts))/864e5<=dias&&(!q||norm(x.cap+' @'+x.u).includes(q))&&
+  x.mult>=min&&!x.weak&&(!$('#fImo').checked||x.imo)&&(x.t==='reel'&&x.v>0?x.v>=+$('#fVol').value:((x.l||0)+(x.c||0))>=+$('#fVol').value/50));
  const s=$('#fSort').value;
  r.sort(s==='abs'?(a,b)=>b.val-a.val:s==='rec'?(a,b)=>new Date(b.ts)-new Date(a.ts):(a,b)=>b.mult-a.mult);
  return r;
@@ -299,7 +304,8 @@ Monte as 3 pautas que um corretor deveria gravar HOJE, copiando o padrão (não 
 function show(t){for(const b of document.querySelectorAll('nav button'))b.classList.toggle('on',b.dataset.t===t);
  for(const s of ['curva','formatos','perfis'])$('#v-'+s).classList.toggle('hide',s!==t)}
 $('#tabs').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.t)};
-for(const id of ['fCid','fTipo','fMid','fCat','fPorte','fDias','fMin','fSort'])$('#'+id).addEventListener('change',render);
+$('#fImo').addEventListener('change',render);
+for(const id of ['fVol','fCid','fTipo','fMid','fCat','fPorte','fDias','fMin','fSort'])$('#'+id).addEventListener('change',render);
 $('#fQ').addEventListener('input',render);
 
 // ---------- boot (estático) ----------
